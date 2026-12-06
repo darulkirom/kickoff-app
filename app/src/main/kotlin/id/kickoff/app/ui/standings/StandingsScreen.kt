@@ -1,28 +1,41 @@
 package id.kickoff.app.ui.standings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,7 +129,24 @@ class StandingsViewModel @Inject constructor(
 }
 
 @Composable
-fun StandingsScreen(padding: PaddingValues, vm: StandingsViewModel = hiltViewModel()) {
+private fun noteColor(note: String?): Color {
+    val colors = MaterialTheme.colorScheme
+    val n = note?.lowercase() ?: return Color.Transparent
+    return when {
+        "champion" in n -> colors.primary
+        "europa" in n || "conference" in n -> colors.secondary
+        "relegat" in n || "degrad" in n -> colors.error
+        "promot" in n || "playoff" in n || "play-off" in n -> colors.tertiary
+        else -> colors.outline
+    }
+}
+
+@Composable
+fun StandingsScreen(
+    padding: PaddingValues,
+    onOpenTeam: (String) -> Unit,
+    vm: StandingsViewModel = hiltViewModel(),
+) {
     val leagues by vm.leagues.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -124,10 +154,11 @@ fun StandingsScreen(padding: PaddingValues, vm: StandingsViewModel = hiltViewMod
     val favLeagues by vm.favoriteLeagues.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.colorScheme
 
     Column(Modifier.padding(padding).fillMaxSize()) {
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(leagues, key = { it.code }) { league ->
@@ -135,17 +166,31 @@ fun StandingsScreen(padding: PaddingValues, vm: StandingsViewModel = hiltViewMod
                     selected = league.code == selected,
                     onClick = { vm.select(league.code) },
                     label = { Text(league.shortName) },
+                    shape = CircleShape,
                 )
             }
         }
         val code = selected
         if (code != null) {
             val isFav = code in favLeagues
-            TextButton(onClick = { vm.toggleLeague(code) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                Text(if (isFav) "★ Liga favorit" else "☆ Favoritkan liga ini")
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    leagues.firstOrNull { it.code == code }?.name ?: code,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                IconButton(onClick = { vm.toggleLeague(code) }) {
+                    Icon(
+                        if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Favoritkan liga",
+                        tint = if (isFav) colors.primary else colors.onSurfaceVariant,
+                    )
+                }
             }
         }
-        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp))
 
         if (rows.isEmpty()) {
             if (!loading) {
@@ -154,25 +199,43 @@ fun StandingsScreen(padding: PaddingValues, vm: StandingsViewModel = hiltViewMod
                     message = if (error) "Periksa koneksi internet lalu coba lagi." else "Liga ini belum punya data klasemen.",
                     actionLabel = "Muat ulang",
                     onAction = vm::retry,
+                    icon = Icons.Rounded.Warning,
                 )
             }
         } else {
             val groups = rows.groupBy { it.groupName }
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            val notes = rows.mapNotNull { it.note }.distinct()
+            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 groups.forEach { (groupName, list) ->
                     item(key = "g-$groupName") {
                         if (groupName.isNotBlank() && groups.size > 1) {
                             Text(
                                 groupName,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = colors.primary,
+                                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp),
                             )
                         }
                         HeaderRow()
                     }
                     items(list, key = { "r-${it.groupName}-${it.team}" }) { row ->
-                        StandingRow(row, row.team in favTeams) { vm.toggleTeam(row.team) }
+                        StandingRow(row, row.team in favTeams) { onOpenTeam(row.team) }
+                    }
+                }
+                item(key = "legend") {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        notes.forEach { note ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(noteColor(note)))
+                                Spacer(Modifier.width(8.dp))
+                                Text(note, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                            }
+                        }
+                        Text(
+                            "Ketuk sebuah tim untuk melihat detailnya.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -184,41 +247,69 @@ fun StandingsScreen(padding: PaddingValues, vm: StandingsViewModel = hiltViewMod
 private fun HeaderRow() {
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("#", Modifier.width(28.dp), style = style, color = color)
-        Text("Tim", Modifier.weight(1f), style = style, color = color)
-        listOf("M", "M ", "S", "K").forEachIndexed { index, t ->
-            Text(if (index == 1) "M" else t, Modifier.width(26.dp), style = style, color = color, textAlign = TextAlign.Center)
-        }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(8.dp))
+        Text("#", Modifier.width(26.dp), style = style, color = color)
+        Text("Tim", Modifier.weight(1f).padding(start = 28.dp), style = style, color = color)
+        Text("M", Modifier.width(26.dp), style = style, color = color, textAlign = TextAlign.Center)
+        Text("M-S-K", Modifier.width(62.dp), style = style, color = color, textAlign = TextAlign.Center)
         Text("SG", Modifier.width(32.dp), style = style, color = color, textAlign = TextAlign.Center)
-        Text("Poin", Modifier.width(36.dp), style = style, color = color, textAlign = TextAlign.End)
+        Text("Poin", Modifier.width(38.dp), style = style, color = color, textAlign = TextAlign.End)
     }
-    HorizontalDivider()
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
-private fun StandingRow(row: StandingEntity, favorite: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(row.position.toString(), Modifier.width(28.dp), style = MaterialTheme.typography.bodyMedium)
-        TeamLogo(row.logo, row.team, 20.dp)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            (if (favorite) "★ " else "") + row.team,
-            Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        listOf(row.played, row.won, row.draw, row.lost).forEach {
-            Text(it.toString(), Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+private fun StandingRow(row: StandingEntity, favorite: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(start = 20.dp, end = 20.dp)
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .fillMaxHeight(0.6f)
+                    .clip(CircleShape)
+                    .background(noteColor(row.note)),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(row.position.toString(), Modifier.width(26.dp), style = MaterialTheme.typography.labelLarge)
+            TeamLogo(row.logo, row.team, 24.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                row.team,
+                Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (favorite) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (favorite) colors.primary else colors.onSurface,
+            )
+            Text(row.played.toString(), Modifier.width(26.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            Text(
+                "${row.won}-${row.draw}-${row.lost}",
+                Modifier.width(62.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                if (row.gd > 0) "+${row.gd}" else row.gd.toString(),
+                Modifier.width(32.dp),
+                style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center,
+            )
+            Text(row.points.toString(), Modifier.width(38.dp), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
         }
-        Text(row.gd.toString(), Modifier.width(32.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-        Text(row.points.toString(), Modifier.width(36.dp), fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 20.dp))
     }
 }

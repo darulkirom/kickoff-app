@@ -1,21 +1,34 @@
 package id.kickoff.app.ui
 
 import android.net.Uri
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -41,11 +54,11 @@ const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SEARCH = "search"
 const val ROUTE_TEAM = "team/{name}"
 
-enum class Tab(val route: String, val label: String, val glyph: String) {
-    Schedule("schedule", "Jadwal", "📅"),
-    Live("live", "Live", "🔴"),
-    Standings("standings", "Klasemen", "🏆"),
-    Favorites("favorites", "Favorit", "★"),
+enum class Tab(val route: String, val label: String, val icon: ImageVector) {
+    Schedule("schedule", "Jadwal", Icons.Rounded.DateRange),
+    Live("live", "Live", Icons.Rounded.PlayArrow),
+    Standings("standings", "Klasemen", Icons.AutoMirrored.Rounded.List),
+    Favorites("favorites", "Favorit", Icons.Rounded.Favorite),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -58,30 +71,50 @@ fun KickoffRoot() {
     val main: MainViewModel = hiltViewModel()
     val settings by main.settings.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Match?>(null) }
+    val openTeam: (String) -> Unit = { nav.navigate("team/${Uri.encode(it)}") }
 
-    val title = when (route) {
+    val plainTitle = when (route) {
         ROUTE_SETTINGS -> "Pengaturan"
         ROUTE_SEARCH -> "Cari"
         ROUTE_TEAM -> "Detail tim"
-        else -> "Kickoff"
+        else -> null
     }
 
     CompositionLocalProvider(LocalMatchClick provides { match -> selected = match }) {
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(title, fontWeight = FontWeight.Bold) },
+                    title = {
+                        if (plainTitle != null) {
+                            Text(plainTitle, style = MaterialTheme.typography.titleLarge)
+                        } else {
+                            Text(
+                                buildAnnotatedString {
+                                    append("Kick")
+                                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) { append("off") }
+                                },
+                                style = MaterialTheme.typography.headlineSmall,
+                            )
+                        }
+                    },
                     navigationIcon = {
                         if (!isTab) {
-                            IconButton(onClick = { nav.popBackStack() }) { Text("←", fontSize = 22.sp) }
+                            IconButton(onClick = { nav.popBackStack() }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                            }
                         }
                     },
                     actions = {
                         if (isTab) {
-                            IconButton(onClick = { nav.navigate(ROUTE_SEARCH) }) { Text("🔍", fontSize = 20.sp) }
-                            IconButton(onClick = { nav.navigate(ROUTE_SETTINGS) }) { Text("⚙", fontSize = 22.sp) }
+                            IconButton(onClick = { nav.navigate(ROUTE_SEARCH) }) {
+                                Icon(Icons.Rounded.Search, contentDescription = "Cari")
+                            }
+                            IconButton(onClick = { nav.navigate(ROUTE_SETTINGS) }) {
+                                Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan")
+                            }
                         }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
             },
             bottomBar = {
@@ -97,7 +130,7 @@ fun KickoffRoot() {
                                         restoreState = true
                                     }
                                 },
-                                icon = { Text(tab.glyph, fontSize = 20.sp) },
+                                icon = { Icon(tab.icon, contentDescription = tab.label) },
                                 label = { Text(tab.label) },
                             )
                         }
@@ -108,12 +141,10 @@ fun KickoffRoot() {
             NavHost(nav, startDestination = Tab.Schedule.route) {
                 composable(Tab.Schedule.route) { ScheduleScreen(padding) }
                 composable(Tab.Live.route) { LiveScreen(padding) }
-                composable(Tab.Standings.route) { StandingsScreen(padding) }
+                composable(Tab.Standings.route) { StandingsScreen(padding, onOpenTeam = openTeam) }
                 composable(Tab.Favorites.route) { FavoritesScreen(padding) }
                 composable(ROUTE_SETTINGS) { SettingsScreen(padding) }
-                composable(ROUTE_SEARCH) {
-                    SearchScreen(padding, onOpenTeam = { nav.navigate("team/${Uri.encode(it)}") })
-                }
+                composable(ROUTE_SEARCH) { SearchScreen(padding, onOpenTeam = openTeam) }
                 composable(
                     ROUTE_TEAM,
                     arguments = listOf(navArgument("name") { type = NavType.StringType }),
@@ -129,7 +160,7 @@ fun KickoffRoot() {
                 onDismiss = { selected = null },
                 onOpenTeam = { team ->
                     selected = null
-                    nav.navigate("team/${Uri.encode(team)}")
+                    openTeam(team)
                 },
             )
         }
