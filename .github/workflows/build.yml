@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Tentukan versi
+        id: ver
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            V="${GITHUB_REF_NAME#v}"
+          else
+            V="0.1.0-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "name=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Build release (unsigned)
+        run: gradle --no-daemon --stacktrace :app:assembleRelease -PappVersion=${{ steps.ver.outputs.name }} -PappVersionCode=${{ github.run_number }}
+
+      - name: Tanda tangani dengan AOSP testkey
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          UNSIGNED=app/build/outputs/apk/release/app-release-unsigned.apk
+          OUT="Kickoff-${{ steps.ver.outputs.name }}.apk"
+          "$BT/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign \
+            --key signing/testkey.pk8 \
+            --cert signing/testkey.x509.pem \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --verbose --print-certs "$OUT"
+
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kickoff-apk
+          path: Kickoff-*.apk
+          if-no-files-found: error
+
+      - name: Lampirkan ke GitHub Release (tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Kickoff-*.apk
+          generate_release_notes: true
