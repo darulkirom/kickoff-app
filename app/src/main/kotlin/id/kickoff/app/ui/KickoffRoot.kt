@@ -1,6 +1,5 @@
 package id.kickoff.app.ui
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -77,7 +76,7 @@ fun KickoffRoot() {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.Schedule.route, modifier = Modifier.padding(0.dp)) {
+        NavHost(nav, startDestination = Tab.Schedule.route) {
             composable(Tab.Schedule.route) { ScheduleScreen(padding) }
             composable(Tab.Live.route) { LiveScreen(padding) }
             composable(Tab.Standings.route) { StandingsScreen(padding) }

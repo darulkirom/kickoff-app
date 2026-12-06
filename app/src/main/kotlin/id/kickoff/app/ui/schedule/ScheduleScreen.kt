@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,13 +14,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,7 +36,6 @@ fun ScheduleScreen(padding: PaddingValues, vm: ScheduleViewModel = hiltViewModel
     val today = LocalDate.now(state.zone)
     val days = (-3L..10L).map { today.plusDays(it) }
     val dayListState = rememberLazyListState()
-    LaunchedEffect(Unit) { dayListState.scrollToItem(0) }
 
     Column(Modifier.padding(padding).fillMaxSize()) {
         LazyRow(
@@ -51,7 +50,7 @@ fun ScheduleScreen(padding: PaddingValues, vm: ScheduleViewModel = hiltViewModel
                     label = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(if (day == today) "Hari ini" else formatDayShort(day))
-                            Text(formatDayNumber(day), style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                            Text(formatDayNumber(day), style = MaterialTheme.typography.labelSmall)
                         }
                     },
                 )
@@ -80,11 +79,12 @@ fun ScheduleScreen(padding: PaddingValues, vm: ScheduleViewModel = hiltViewModel
         }
         Text(
             formatDayHeader(state.date),
-            style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            textAlign = TextAlign.Start,
         )
-        if (state.loading) LinearProgressIndicator(Modifier.padding(horizontal = 16.dp).fillMaxSize(fraction = 1f).let { Modifier.padding(horizontal = 16.dp) })
+        if (state.loading) {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+        }
 
         when {
             state.groups.isNotEmpty() -> LazyColumn(
