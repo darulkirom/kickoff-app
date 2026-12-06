@@ -1,9 +1,12 @@
 package id.kickoff.app.ui.theme
 
+import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -13,7 +16,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.kickoff.app.data.prefs.AppSettings
 import id.kickoff.app.data.prefs.DarkMode
@@ -40,6 +45,8 @@ private val NeonDark = darkColorScheme(
     onSecondaryContainer = Color(0xFF9CF0FF),
     tertiary = Color(0xFFFF2BD6),
     onTertiary = Color(0xFF3B0030),
+    tertiaryContainer = Color(0xFF5A0F4B),
+    onTertiaryContainer = Color(0xFFFFD6F5),
     background = Color(0xFF080D0B),
     onBackground = Color(0xFFE6FFF2),
     surface = Color(0xFF0E1612),
@@ -54,6 +61,8 @@ private val NeonDark = darkColorScheme(
     surfaceContainerHigh = Color(0xFF16231D),
     surfaceContainerHighest = Color(0xFF1C2D25),
     error = Color(0xFFFF5252),
+    errorContainer = Color(0xFF5C1212),
+    onErrorContainer = Color(0xFFFFDAD6),
 )
 
 private val NeonLight = lightColorScheme(
@@ -66,6 +75,8 @@ private val NeonLight = lightColorScheme(
     secondaryContainer = Color(0xFFB2F0FF),
     onSecondaryContainer = Color(0xFF001F26),
     tertiary = Color(0xFFB0008F),
+    tertiaryContainer = Color(0xFFFFD6F5),
+    onTertiaryContainer = Color(0xFF3B0030),
     background = Color(0xFFF4FFF8),
     onBackground = Color(0xFF0B1A12),
     surface = Color(0xFFF4FFF8),
@@ -90,6 +101,8 @@ private val RetroDark = darkColorScheme(
     secondaryContainer = Color(0xFF5C0F08),
     onSecondaryContainer = Color(0xFFFFDAD5),
     tertiary = Color(0xFF7CFC00),
+    tertiaryContainer = Color(0xFF1F3D00),
+    onTertiaryContainer = Color(0xFFD0FFA0),
     background = Color(0xFF000000),
     onBackground = Color(0xFFFFD27A),
     surface = Color(0xFF0B0A07),
@@ -104,6 +117,8 @@ private val RetroDark = darkColorScheme(
     surfaceContainerHigh = Color(0xFF1A160C),
     surfaceContainerHighest = Color(0xFF241E10),
     error = Color(0xFFFF4B3E),
+    errorContainer = Color(0xFF5C0F08),
+    onErrorContainer = Color(0xFFFFDAD5),
 )
 
 private val RetroLight = lightColorScheme(
@@ -116,6 +131,8 @@ private val RetroLight = lightColorScheme(
     secondaryContainer = Color(0xFFFFDAD5),
     onSecondaryContainer = Color(0xFF410002),
     tertiary = Color(0xFF3B6A00),
+    tertiaryContainer = Color(0xFFD0FFA0),
+    onTertiaryContainer = Color(0xFF102000),
     background = Color(0xFFF4EBD0),
     onBackground = Color(0xFF1B1400),
     surface = Color(0xFFFFF6DC),
@@ -130,44 +147,59 @@ private val RetroLight = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE4D7AF),
 )
 
-private fun Typography.mono(): Typography {
-    val f = FontFamily.Monospace
+fun schemeFor(style: ThemeStyle, dark: Boolean, context: Context): ColorScheme = when (style) {
+    ThemeStyle.DYNAMIC -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    ThemeStyle.NEON -> if (dark) NeonDark else NeonLight
+    ThemeStyle.RETRO -> if (dark) RetroDark else RetroLight
+}
+
+private fun Typography.expressive(mono: Boolean): Typography {
+    val family = if (mono) FontFamily.Monospace else FontFamily.Default
+    fun TextStyle.styled(weight: FontWeight) = copy(fontFamily = family, fontWeight = weight)
     return copy(
-        headlineSmall = headlineSmall.copy(fontFamily = f),
-        titleLarge = titleLarge.copy(fontFamily = f),
-        titleMedium = titleMedium.copy(fontFamily = f),
-        titleSmall = titleSmall.copy(fontFamily = f),
-        bodyLarge = bodyLarge.copy(fontFamily = f),
-        bodyMedium = bodyMedium.copy(fontFamily = f),
-        bodySmall = bodySmall.copy(fontFamily = f),
-        labelLarge = labelLarge.copy(fontFamily = f),
-        labelMedium = labelMedium.copy(fontFamily = f),
-        labelSmall = labelSmall.copy(fontFamily = f),
+        displaySmall = displaySmall.styled(FontWeight.Black),
+        headlineLarge = headlineLarge.styled(FontWeight.ExtraBold),
+        headlineMedium = headlineMedium.styled(FontWeight.ExtraBold),
+        headlineSmall = headlineSmall.styled(FontWeight.Bold),
+        titleLarge = titleLarge.styled(FontWeight.ExtraBold),
+        titleMedium = titleMedium.styled(FontWeight.Bold),
+        titleSmall = titleSmall.styled(FontWeight.Bold),
+        bodyLarge = bodyLarge.styled(FontWeight.Medium),
+        bodyMedium = bodyMedium.styled(FontWeight.Normal),
+        bodySmall = bodySmall.styled(FontWeight.Normal),
+        labelLarge = labelLarge.styled(FontWeight.Bold),
+        labelMedium = labelMedium.styled(FontWeight.Bold),
+        labelSmall = labelSmall.styled(FontWeight.Bold),
     )
 }
+
+private val ExpressiveShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(40.dp),
+)
 
 private val RetroShapes = Shapes(
     extraSmall = RoundedCornerShape(0.dp),
     small = RoundedCornerShape(2.dp),
-    medium = RoundedCornerShape(2.dp),
+    medium = RoundedCornerShape(4.dp),
     large = RoundedCornerShape(4.dp),
-    extraLarge = RoundedCornerShape(4.dp),
+    extraLarge = RoundedCornerShape(6.dp),
 )
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KickoffTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val dark = resolveDark(settings.darkMode)
     val context = LocalContext.current
-    val scheme: ColorScheme = when (settings.themeStyle) {
-        ThemeStyle.DYNAMIC -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        ThemeStyle.NEON -> if (dark) NeonDark else NeonLight
-        ThemeStyle.RETRO -> if (dark) RetroDark else RetroLight
-    }
     val retro = settings.themeStyle == ThemeStyle.RETRO
-    MaterialTheme(
-        colorScheme = scheme,
-        typography = if (retro) Typography().mono() else Typography(),
-        shapes = if (retro) RetroShapes else Shapes(),
+    MaterialExpressiveTheme(
+        colorScheme = schemeFor(settings.themeStyle, dark, context),
+        motionScheme = MotionScheme.expressive(),
+        shapes = if (retro) RetroShapes else ExpressiveShapes,
+        typography = Typography().expressive(retro),
         content = content,
     )
 }
