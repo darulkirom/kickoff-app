@@ -40,6 +40,9 @@ jobs:
           fi
           echo "name=$V" >> "$GITHUB_OUTPUT"
 
+      - name: Uji unit
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest
+
       - name: Build release (unsigned)
         run: gradle --no-daemon --stacktrace :app:assembleRelease -PappVersion=${{ steps.ver.outputs.name }} -PappVersionCode=${{ github.run_number }}
 
