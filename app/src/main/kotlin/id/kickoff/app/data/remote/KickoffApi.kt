@@ -22,6 +22,9 @@ interface KickoffApi {
     @GET("standings")
     suspend fun standings(@Query("league") league: String): StandingsResponse
 
+    @GET("teams")
+    suspend fun teams(@Query("league") league: String? = null): TeamsResponse
+
     companion object {
         const val BASE_URL = "https://bola.catatan.dpdns.org/"
     }
