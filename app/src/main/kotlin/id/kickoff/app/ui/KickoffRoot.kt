@@ -1,6 +1,12 @@
 package id.kickoff.app.ui
 
 import android.net.Uri
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -25,6 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,6 +48,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import id.kickoff.app.domain.Match
+import id.kickoff.app.ui.components.LocalLeagues
 import id.kickoff.app.ui.components.LocalMatchClick
 import id.kickoff.app.ui.components.MatchActionsDialog
 import id.kickoff.app.ui.favorites.FavoritesScreen
@@ -70,8 +79,10 @@ fun KickoffRoot() {
     val isTab = Tab.entries.any { it.route == route }
     val main: MainViewModel = hiltViewModel()
     val settings by main.settings.collectAsStateWithLifecycle()
+    val leagues by main.leagues.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Match?>(null) }
     val openTeam: (String) -> Unit = { nav.navigate("team/${Uri.encode(it)}") }
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     val plainTitle = when (route) {
         ROUTE_SETTINGS -> "Pengaturan"
@@ -80,8 +91,12 @@ fun KickoffRoot() {
         else -> null
     }
 
-    CompositionLocalProvider(LocalMatchClick provides { match -> selected = match }) {
+    CompositionLocalProvider(
+        LocalMatchClick provides { match -> selected = match },
+        LocalLeagues provides leagues,
+    ) {
         Scaffold(
+            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 TopAppBar(
                     title = {
@@ -114,7 +129,11 @@ fun KickoffRoot() {
                             }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
+                    scrollBehavior = scrollBehavior,
                 )
             },
             bottomBar = {
@@ -138,7 +157,15 @@ fun KickoffRoot() {
                 }
             },
         ) { padding ->
-            NavHost(nav, startDestination = Tab.Schedule.route) {
+            NavHost(
+                navController = nav,
+                startDestination = Tab.Schedule.route,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { fadeIn(tween(240)) + scaleIn(initialScale = 0.94f, animationSpec = tween(240)) },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(240)) + scaleIn(initialScale = 0.94f, animationSpec = tween(240)) },
+                popExitTransition = { fadeOut(tween(140)) + scaleOut(targetScale = 0.94f, animationSpec = tween(140)) },
+            ) {
                 composable(Tab.Schedule.route) { ScheduleScreen(padding) }
                 composable(Tab.Live.route) { LiveScreen(padding) }
                 composable(Tab.Standings.route) { StandingsScreen(padding, onOpenTeam = openTeam) }

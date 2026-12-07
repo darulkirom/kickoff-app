@@ -1,7 +1,6 @@
 package id.kickoff.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
@@ -28,6 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +42,8 @@ import id.kickoff.app.domain.Match
 import id.kickoff.app.domain.MatchStatus
 import id.kickoff.app.util.formatTime
 import id.kickoff.app.util.logoUrl
+import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 
 data class LeagueGroup(
@@ -83,14 +86,14 @@ fun TeamLogo(url: String?, name: String, size: Dp = 24.dp) {
 }
 
 @Composable
-fun LeagueHeader(name: String, logo: String?, count: Int) {
+fun LeagueHeader(code: String, name: String, logo: String?, count: Int, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TeamLogo(logo, name, 28.dp)
+        TeamLogo(leagueLogo(code, logo), name, 30.dp)
         Spacer(Modifier.width(10.dp))
         Text(
             name,
@@ -99,11 +102,14 @@ fun LeagueHeader(name: String, logo: String?, count: Int) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            "$count laga",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Text(
+                "$count",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
     }
 }
 
@@ -113,35 +119,26 @@ fun MatchCard(
     zone: ZoneId,
     use24h: Boolean,
     modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.large,
     onClick: (() -> Unit)? = null,
 ) {
     val globalClick = LocalMatchClick.current
     val colors = MaterialTheme.colorScheme
-    val finished = match.status == MatchStatus.FINISHED
-    val h = match.homeScore ?: 0
-    val a = match.awayScore ?: 0
-    Surface(
+    val live = match.status == MatchStatus.LIVE
+    val container = if (live) colors.errorContainer.copy(alpha = 0.3f).compositeOver(colors.surfaceContainerLow) else colors.surfaceContainerLow
+    BouncySurface(
         onClick = { if (onClick != null) onClick() else globalClick(match) },
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
-        color = colors.surfaceContainerLow,
+            .padding(horizontal = 16.dp, vertical = 1.5.dp),
+        shape = shape,
+        color = container,
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TeamRow(match.homeLogo, match.homeTeam, scoreText(match, match.homeScore), finished && h < a)
-                    TeamRow(match.awayLogo, match.awayTeam, scoreText(match, match.awayScore), finished && a < h)
-                }
-                Box(
-                    Modifier
-                        .padding(horizontal = 14.dp)
-                        .width(1.dp)
-                        .height(52.dp)
-                        .background(colors.outlineVariant),
-                )
-                StatusBlock(match, zone, use24h)
+                TeamSide(match.homeLogo, match.homeTeam, 44.dp, Modifier.weight(1f))
+                ScoreCenter(match, zone, use24h, big = false, modifier = Modifier.width(92.dp))
+                TeamSide(match.awayLogo, match.awayTeam, 44.dp, Modifier.weight(1f))
             }
             if (match.channels.isNotEmpty()) ChannelTags(match.channels)
         }
@@ -149,70 +146,65 @@ fun MatchCard(
 }
 
 @Composable
-private fun StatusBlock(match: Match, zone: ZoneId, use24h: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        when (match.status) {
-            MatchStatus.LIVE -> {
-                Surface(shape = CircleShape, color = colors.errorContainer) {
-                    Text(
-                        match.minute ?: "LIVE",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = colors.onErrorContainer,
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                Text("LIVE", style = MaterialTheme.typography.labelSmall, color = colors.error, modifier = Modifier.padding(top = 4.dp))
-            }
-            MatchStatus.FINISHED -> Text(
-                "FT",
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurfaceVariant,
-            )
-            else -> Text(
-                formatTime(match.kickoff, zone, use24h),
-                style = MaterialTheme.typography.titleMedium,
-                color = colors.primary,
-                textAlign = TextAlign.Center,
-            )
-        }
+private fun TeamSide(logo: String?, name: String, logoSize: Dp, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        TeamLogo(logo, name, logoSize)
+        Text(
+            name,
+            modifier = Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            minLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun TeamRow(logo: String?, name: String, score: String, dim: Boolean) {
+private fun ScoreCenter(match: Match, zone: ZoneId, use24h: Boolean, big: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TeamLogo(logo, name, 32.dp)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            name,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (dim) colors.onSurfaceVariant else colors.onSurface,
-        )
-        Text(
-            score,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black,
-            color = if (dim) colors.onSurfaceVariant else colors.onSurface,
-        )
+    val numStyle = if (big) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium
+    val score = "${match.homeScore ?: 0} - ${match.awayScore ?: 0}"
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        when (match.status) {
+            MatchStatus.LIVE -> {
+                Text(score, style = numStyle, fontWeight = FontWeight.Black)
+                Surface(shape = CircleShape, color = colors.error) {
+                    Text(
+                        match.minute ?: "LIVE",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        color = colors.onError,
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+            MatchStatus.FINISHED -> {
+                Text(score, style = numStyle, fontWeight = FontWeight.Black)
+                Text("Selesai", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            }
+            else -> {
+                Text(
+                    formatTime(match.kickoff, zone, use24h),
+                    style = numStyle,
+                    fontWeight = FontWeight.Black,
+                    color = colors.primary,
+                )
+                Text("kickoff", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            }
+        }
     }
 }
 
 @Composable
 private fun ChannelTags(channels: List<Channel>) {
     Row(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        channels.forEach { channel ->
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+        channels.take(4).forEach { channel ->
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                 Text(
                     channel.name,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -225,8 +217,51 @@ private fun ChannelTags(channels: List<Channel>) {
     }
 }
 
-private fun scoreText(match: Match, score: Int?): String =
-    if (match.status == MatchStatus.SCHEDULED) "" else (score?.toString() ?: "-")
+/** Kartu besar untuk laga yang sedang live atau kickoff berikutnya. */
+@Composable
+fun FeaturedMatch(match: Match, zone: ZoneId, use24h: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val globalClick = LocalMatchClick.current
+    val live = match.status == MatchStatus.LIVE
+    val brush = Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer))
+    val subtitle = if (live) {
+        "Sedang berlangsung"
+    } else {
+        val minutes = Duration.between(Instant.now(), match.kickoff).toMinutes()
+        when {
+            minutes <= 1 -> "Sebentar lagi"
+            minutes < 60 -> "Mulai dalam $minutes menit"
+            else -> "Mulai dalam ${minutes / 60} jam ${minutes % 60} menit"
+        }
+    }
+    BouncySurface(
+        onClick = { globalClick(match) },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = colors.primaryContainer,
+    ) {
+        Box(Modifier.background(brush).padding(horizontal = 16.dp, vertical = 20.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    subtitle.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onPrimaryContainer,
+                )
+                Text(
+                    match.leagueName,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onPrimaryContainer.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TeamSide(match.homeLogo, match.homeTeam, 64.dp, Modifier.weight(1f))
+                    ScoreCenter(match, zone, use24h, big = true, modifier = Modifier.width(118.dp))
+                    TeamSide(match.awayLogo, match.awayTeam, 64.dp, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
 
 fun LazyListScope.matchGroups(
     groups: List<LeagueGroup>,
@@ -234,9 +269,17 @@ fun LazyListScope.matchGroups(
     use24h: Boolean,
 ) {
     groups.forEach { group ->
-        item(key = "h-${group.code}") { LeagueHeader(group.name, group.logo, group.matches.size) }
-        items(group.matches, key = { "m-${it.id}" }) { match ->
-            MatchCard(match, zone, use24h)
+        item(key = "h-${group.code}") {
+            LeagueHeader(group.code, group.name, group.logo, group.matches.size, Modifier.animateItem())
+        }
+        itemsIndexed(group.matches, key = { _, match -> "m-${match.id}" }) { index, match ->
+            MatchCard(
+                match = match,
+                zone = zone,
+                use24h = use24h,
+                modifier = Modifier.animateItem(),
+                shape = groupShape(index, group.matches.size),
+            )
         }
     }
 }
@@ -275,3 +318,6 @@ fun EmptyState(
         }
     }
 }
+
+@Suppress("unused")
+private val unusedHeight = 0.dp.let { Modifier.height(it) }

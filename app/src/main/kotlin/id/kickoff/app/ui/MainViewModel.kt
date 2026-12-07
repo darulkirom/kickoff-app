@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import id.kickoff.app.data.prefs.AppSettings
 import id.kickoff.app.data.prefs.SettingsRepository
 import id.kickoff.app.data.repo.KickoffRepository
+import id.kickoff.app.domain.League
 import id.kickoff.app.work.SyncScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,10 @@ class MainViewModel @Inject constructor(
 
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    val leagues: StateFlow<Map<String, League>> = repo.observeLeagues()
+        .map { list -> list.associateBy { it.code } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     init {
         viewModelScope.launch { repo.refreshLeagues() }

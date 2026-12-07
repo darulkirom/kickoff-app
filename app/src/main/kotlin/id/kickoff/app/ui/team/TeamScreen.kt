@@ -1,23 +1,36 @@
 package id.kickoff.app.ui.team
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -32,6 +45,7 @@ import id.kickoff.app.domain.Match
 import id.kickoff.app.domain.MatchStatus
 import id.kickoff.app.ui.components.MatchCard
 import id.kickoff.app.ui.components.TeamLogo
+import id.kickoff.app.ui.components.groupShape
 import id.kickoff.app.util.ShareText
 import id.kickoff.app.util.shareText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,44 +118,71 @@ class TeamViewModel @Inject constructor(
 fun TeamScreen(padding: PaddingValues, vm: TeamViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
 
     LazyColumn(
         modifier = Modifier.padding(padding).fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "header") {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer)))
+                    .padding(24.dp),
             ) {
-                TeamLogo(state.logo, state.name, 48.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(state.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            }
-            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = vm::toggleFavorite) {
-                    Text(if (state.favorite) "★ Favorit" else "☆ Favoritkan")
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TeamLogo(state.logo, state.name, 88.dp)
+                    Spacer(Modifier.size(12.dp))
+                    Text(
+                        state.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = colors.onPrimaryContainer,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.size(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = vm::toggleFavorite) {
+                            Icon(
+                                if (state.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (state.favorite) "Favorit" else "Favoritkan")
+                        }
+                        OutlinedButton(onClick = {
+                            shareText(context, ShareText.team(state.name, state.upcoming, state.zone, state.use24h))
+                        }) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Bagikan")
+                        }
+                    }
                 }
-                TextButton(onClick = {
-                    shareText(context, ShareText.team(state.name, state.upcoming, state.zone, state.use24h))
-                }) { Text("↗ Bagikan") }
             }
         }
         if (state.upcoming.isNotEmpty()) {
             item(key = "uh") { SectionLabel("Laga mendatang") }
-            items(state.upcoming, key = { "u-${it.id}" }) { MatchCard(it, state.zone, state.use24h) }
+            itemsIndexed(state.upcoming, key = { _, m -> "u-${m.id}" }) { index, match ->
+                MatchCard(match, state.zone, state.use24h, Modifier.animateItem(), groupShape(index, state.upcoming.size))
+            }
         }
         if (state.recent.isNotEmpty()) {
             item(key = "rh") { SectionLabel("Hasil terakhir") }
-            items(state.recent, key = { "r-${it.id}" }) { MatchCard(it, state.zone, state.use24h) }
+            itemsIndexed(state.recent, key = { _, m -> "r-${m.id}" }) { index, match ->
+                MatchCard(match, state.zone, state.use24h, Modifier.animateItem(), groupShape(index, state.recent.size))
+            }
         }
         if (state.upcoming.isEmpty() && state.recent.isEmpty() && !state.loading) {
             item(key = "empty") {
                 Text(
                     "Belum ada data laga untuk tim ini.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(20.dp),
                 )
             }
         }
@@ -152,8 +193,7 @@ fun TeamScreen(padding: PaddingValues, vm: TeamViewModel = hiltViewModel()) {
 private fun SectionLabel(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
     )
 }

@@ -2,7 +2,6 @@ package id.kickoff.app.ui.schedule
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,20 +34,24 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.kickoff.app.domain.MatchStatus
+import id.kickoff.app.ui.components.BouncySurface
 import id.kickoff.app.ui.components.EmptyState
+import id.kickoff.app.ui.components.FeaturedMatch
 import id.kickoff.app.ui.components.matchGroups
 import id.kickoff.app.util.ShareText
 import id.kickoff.app.util.formatDayHeader
 import id.kickoff.app.util.formatDayShort
 import id.kickoff.app.util.shareText
+import java.time.Instant
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -60,6 +63,17 @@ fun ScheduleScreen(padding: PaddingValues, vm: ScheduleViewModel = hiltViewModel
     val days = (-3L..10L).map { today.plusDays(it) }
     val dayListState = rememberLazyListState()
     LaunchedEffect(Unit) { dayListState.scrollToItem(2) }
+
+    val featured = remember(state.groups, state.date) {
+        if (state.date != today) {
+            null
+        } else {
+            val all = state.groups.flatMap { it.matches }
+            all.firstOrNull { it.status == MatchStatus.LIVE }
+                ?: all.filter { it.status == MatchStatus.SCHEDULED && it.kickoff.isAfter(Instant.now()) }
+                    .minByOrNull { it.kickoff }
+        }
+    }
 
     Column(Modifier.padding(padding).fillMaxSize()) {
         LazyRow(
@@ -119,6 +133,9 @@ fun ScheduleScreen(padding: PaddingValues, vm: ScheduleViewModel = hiltViewModel
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 24.dp),
             ) {
+                featured?.let { match ->
+                    item(key = "featured") { FeaturedMatch(match, state.zone, state.use24h) }
+                }
                 matchGroups(state.groups, state.zone, state.use24h)
             }
             state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -147,28 +164,29 @@ private fun DayPill(day: LocalDate, isToday: Boolean, selected: Boolean, onClick
     val colors = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) colors.primary else colors.surfaceContainerHigh, label = "dayBg")
     val fg = if (selected) colors.onPrimary else colors.onSurface
-    Column(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.large)
-            .background(bg)
-            .clickable(onClick = onClick)
-            .widthIn(min = 58.dp)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    BouncySurface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = bg,
+        modifier = Modifier.widthIn(min = 58.dp),
     ) {
-        Text(
-            if (isToday) "Hari ini" else formatDayShort(day),
-            style = MaterialTheme.typography.labelMedium,
-            color = fg,
-            textAlign = TextAlign.Center,
-        )
-        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge, color = fg)
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(if (isToday) fg else bg),
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                if (isToday) "Hari ini" else formatDayShort(day),
+                style = MaterialTheme.typography.labelMedium,
+                color = fg,
+                textAlign = TextAlign.Center,
+            )
+            Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleLarge, color = fg)
+            Box(
+                Modifier
+                    .padding(top = 2.dp)
+                    .size(5.dp)
+                    .background(if (isToday) fg else bg, CircleShape),
+            )
+        }
     }
 }

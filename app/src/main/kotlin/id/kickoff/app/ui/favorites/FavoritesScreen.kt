@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,37 +76,39 @@ fun FavoritesScreen(padding: PaddingValues, vm: FavoritesViewModel = hiltViewMod
     if (state.favorites.isEmpty()) {
         EmptyState(
             title = "Belum ada favorit",
-            message = "Buka tab Klasemen, lalu ketuk sebuah tim atau tombol \"Favoritkan liga ini\" untuk menambahkannya.",
+            message = "Di tab Klasemen, ketuk bintang di samping tim atau ikon hati di samping nama liga. Laga mereka akan muncul di sini dan kamu bisa dapat pengingat kickoff.",
             modifier = Modifier.padding(padding),
+            icon = Icons.Rounded.Favorite,
         )
         return
     }
     LazyColumn(
         modifier = Modifier.padding(padding).fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
     ) {
         item(key = "chips") {
             Text(
                 "Favoritmu (ketuk untuk menghapus)",
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             )
             LazyRow(
                 modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(state.favorites, key = { it.kind + it.ref }) { fav ->
                     AssistChip(
                         onClick = { vm.remove(fav) },
-                        label = { Text("★ " + fav.ref) },
+                        label = { Text(fav.ref) },
+                        shape = CircleShape,
                     )
                 }
             }
             Text(
                 "Laga mendatang",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
         }
         if (state.groups.isEmpty()) {
@@ -112,7 +117,7 @@ fun FavoritesScreen(padding: PaddingValues, vm: FavoritesViewModel = hiltViewMod
                     "Belum ada laga mendatang dari favoritmu.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
         } else {
