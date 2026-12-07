@@ -29,6 +29,8 @@ class MainActivity : ComponentActivity() {
                     statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
                     navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
                 )
+                // Bilah navigasi melayang di bawah: jangan beri scrim tiga-tombol otomatis.
+                window.isNavigationBarContrastEnforced = false
                 onDispose { }
             }
             KickoffTheme(settings) { KickoffRoot() }
