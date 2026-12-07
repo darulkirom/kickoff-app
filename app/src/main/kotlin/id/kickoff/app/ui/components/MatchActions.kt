@@ -5,17 +5,19 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -29,9 +31,11 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,7 +49,6 @@ import id.kickoff.app.domain.Match
 import id.kickoff.app.domain.MatchStatus
 import id.kickoff.app.util.ShareText
 import id.kickoff.app.util.formatDateTime
-import id.kickoff.app.util.formatTime
 import id.kickoff.app.util.shareText
 import id.kickoff.app.work.ReminderScheduler
 import kotlinx.coroutines.flow.SharingStarted
@@ -107,39 +110,14 @@ fun MatchActionsDialog(
         if (granted) vm.toggleReminder(match)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
-            Text(
-                match.leagueName,
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.primary,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TeamColumn(match.homeLogo, match.homeTeam, Modifier.weight(1f))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(100.dp)) {
-                    if (match.status == MatchStatus.SCHEDULED) {
-                        Text(formatTime(match.kickoff, zone, use24h), style = MaterialTheme.typography.headlineMedium, color = colors.primary)
-                    } else {
-                        Text("${match.homeScore ?: 0} - ${match.awayScore ?: 0}", style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            match.minute ?: if (match.status == MatchStatus.FINISHED) "FT" else "LIVE",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (match.status == MatchStatus.LIVE) colors.error else colors.onSurfaceVariant,
-                        )
-                    }
-                }
-                TeamColumn(match.awayLogo, match.awayTeam, Modifier.weight(1f))
-            }
+    ModalBottomSheet(onDismissRequest = onDismiss, shape = MaterialTheme.shapes.large.let { androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 20.dp)) {
+            MatchCard(match = match, zone = zone, use24h = use24h, onClick = {})
             Text(
                 formatDateTime(match.kickoff, zone, use24h),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 textAlign = TextAlign.Center,
             )
             if (match.channels.isNotEmpty()) {
@@ -147,54 +125,72 @@ fun MatchActionsDialog(
                     "Siaran: " + match.channels.joinToString(", ") { it.name },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     textAlign = TextAlign.Center,
                 )
             }
-            Spacer(Modifier.padding(top = 12.dp))
-            if (canRemind || hasReminder) {
-                ActionRow(
-                    icon = if (hasReminder) Icons.Rounded.Close else Icons.Rounded.Notifications,
-                    label = if (hasReminder) "Batalkan pengingat" else "Ingatkan saya sebelum kickoff",
-                ) {
-                    val needsPermission = !hasReminder &&
-                        Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    if (needsPermission) {
-                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        vm.toggleReminder(match)
-                    }
+            val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
+                if (canRemind || hasReminder) {
+                    add(
+                        Triple(
+                            if (hasReminder) Icons.Rounded.Close else Icons.Rounded.Notifications,
+                            if (hasReminder) "Batalkan pengingat" else "Ingatkan saya sebelum kickoff",
+                        ) {
+                            val needsPermission = !hasReminder &&
+                                Build.VERSION.SDK_INT >= 33 &&
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                                PackageManager.PERMISSION_GRANTED
+                            if (needsPermission) {
+                                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                vm.toggleReminder(match)
+                            }
+                        },
+                    )
+                }
+                add(Triple(Icons.Rounded.Share, "Bagikan laga ini") { shareText(context, ShareText.match(match, zone, use24h)) })
+                add(Triple(Icons.Rounded.Star, "Lihat tim ${match.homeTeam}") { onOpenTeam(match.homeTeam) })
+                add(Triple(Icons.Rounded.Star, "Lihat tim ${match.awayTeam}") { onOpenTeam(match.awayTeam) })
+            }
+            Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                actions.forEachIndexed { index, (icon, label, onClick) ->
+                    ActionRow(icon, label, segmentShape(index, actions.size), onClick)
                 }
             }
-            ActionRow(Icons.Rounded.Share, "Bagikan laga ini") {
-                shareText(context, ShareText.match(match, zone, use24h))
-            }
-            ActionRow(Icons.Rounded.Star, "Lihat tim ${match.homeTeam}") { onOpenTeam(match.homeTeam) }
-            ActionRow(Icons.Rounded.Star, "Lihat tim ${match.awayTeam}") { onOpenTeam(match.awayTeam) }
         }
     }
 }
 
-@Composable
-private fun TeamColumn(logo: String?, name: String, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TeamLogo(logo, name, 56.dp)
-        Text(name, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 2)
-    }
+private fun segmentShape(index: Int, count: Int): Shape {
+    val outer = 20.dp
+    val inner = 4.dp
+    return RoundedCornerShape(
+        topStart = if (index == 0) outer else inner,
+        topEnd = if (index == 0) outer else inner,
+        bottomStart = if (index == count - 1) outer else inner,
+        bottomEnd = if (index == count - 1) outer else inner,
+    )
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun ActionRow(icon: ImageVector, label: String, shape: Shape, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.size(40.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                    }
+                }
+            }
             Spacer(Modifier.width(14.dp))
             Text(label, style = MaterialTheme.typography.bodyLarge)
         }
