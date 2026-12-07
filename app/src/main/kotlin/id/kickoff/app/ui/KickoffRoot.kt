@@ -1,12 +1,25 @@
 package id.kickoff.app.ui
 
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -19,9 +32,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -31,12 +43,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -121,9 +138,6 @@ fun KickoffRoot() {
                     },
                     actions = {
                         if (isTab) {
-                            IconButton(onClick = { nav.navigate(ROUTE_SEARCH) }) {
-                                Icon(Icons.Rounded.Search, contentDescription = "Cari")
-                            }
                             IconButton(onClick = { nav.navigate(ROUTE_SETTINGS) }) {
                                 Icon(Icons.Rounded.Settings, contentDescription = "Pengaturan")
                             }
@@ -138,20 +152,66 @@ fun KickoffRoot() {
             },
             bottomBar = {
                 if (isTab) {
-                    NavigationBar {
-                        Tab.entries.forEach { tab ->
-                            NavigationBarItem(
-                                selected = backStack?.destination?.hierarchy?.any { it.route == tab.route } == true,
-                                onClick = {
-                                    nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
+                    val colors = MaterialTheme.colorScheme
+                    Row(
+                        Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            modifier = Modifier.weight(1f).height(64.dp),
+                            shape = CircleShape,
+                            color = colors.inverseSurface,
+                        ) {
+                            Row(
+                                Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceAround,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Tab.entries.forEach { tab ->
+                                    val sel = backStack?.destination?.hierarchy?.any { it.route == tab.route } == true
+                                    val bg by animateColorAsState(
+                                        if (sel) colors.inversePrimary else Color.Transparent,
+                                        label = "tabBg",
+                                    )
+                                    Box(
+                                        Modifier
+                                            .width(if (sel) 64.dp else 48.dp)
+                                            .height(48.dp)
+                                            .clip(CircleShape)
+                                            .background(bg)
+                                            .clickable(role = Role.Tab) {
+                                                nav.navigate(tab.route) {
+                                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                                    launchSingleTop = true
+                                                    restoreState = true
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            tab.icon,
+                                            contentDescription = tab.label,
+                                            tint = if (sel) colors.inverseSurface else colors.inverseOnSurface,
+                                        )
                                     }
-                                },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) },
-                            )
+                                }
+                            }
+                        }
+                        Surface(
+                            onClick = { nav.navigate(ROUTE_SEARCH) },
+                            modifier = Modifier.size(64.dp),
+                            shape = RoundedCornerShape(22.dp),
+                            color = colors.primary,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = "Cari",
+                                    tint = colors.onPrimary,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                            }
                         }
                     }
                 }
