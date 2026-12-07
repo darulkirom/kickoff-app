@@ -4,7 +4,7 @@ import java.time.ZoneId
 
 enum class ThemeStyle(val label: String) {
     DYNAMIC("Material You"),
-    NEON("Dark stadium neon"),
+    NEON("Expressive lilac"),
     RETRO("Scoreboard retro"),
 }
 
@@ -24,7 +24,7 @@ enum class ZoneChoice(val label: String, val zoneId: String?) {
 }
 
 data class AppSettings(
-    val themeStyle: ThemeStyle = ThemeStyle.DYNAMIC,
+    val themeStyle: ThemeStyle = ThemeStyle.NEON,
     val darkMode: DarkMode = DarkMode.SYSTEM,
     val zone: ZoneChoice = ZoneChoice.DEVICE,
     val use24h: Boolean = true,

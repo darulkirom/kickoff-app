@@ -33,7 +33,7 @@ class SettingsRepository @Inject constructor(
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { p ->
         AppSettings(
-            themeStyle = p[Keys.theme].toEnum(ThemeStyle.DYNAMIC),
+            themeStyle = p[Keys.theme].toEnum(ThemeStyle.NEON),
             darkMode = p[Keys.dark].toEnum(DarkMode.SYSTEM),
             zone = p[Keys.zone].toEnum(ZoneChoice.DEVICE),
             use24h = p[Keys.use24h] ?: true,
