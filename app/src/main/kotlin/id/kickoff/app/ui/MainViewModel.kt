@@ -7,6 +7,8 @@ import id.kickoff.app.data.prefs.AppSettings
 import id.kickoff.app.data.prefs.SettingsRepository
 import id.kickoff.app.data.repo.KickoffRepository
 import id.kickoff.app.domain.League
+import id.kickoff.app.update.UpdateManager
+import id.kickoff.app.update.UpdateState
 import id.kickoff.app.work.SyncScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ class MainViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val repo: KickoffRepository,
     private val syncScheduler: SyncScheduler,
+    private val updater: UpdateManager,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> =
@@ -30,11 +33,18 @@ class MainViewModel @Inject constructor(
         .map { list -> list.associateBy { it.code } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
+    val updateState: StateFlow<UpdateState> = updater.state
+
     init {
         viewModelScope.launch { repo.refreshLeagues() }
         viewModelScope.launch { repo.pruneOld() }
         viewModelScope.launch {
             settingsRepo.settings.map { it.refreshMinutes }.distinctUntilChanged().collect { syncScheduler.schedule(it) }
         }
+        updater.check(manual = false)
     }
+
+    fun checkUpdate() = updater.check(manual = true)
+    fun startUpdate() = updater.startUpdate()
+    fun dismissUpdate() = updater.dismiss()
 }
