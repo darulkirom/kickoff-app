@@ -61,6 +61,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.icons.core)
+    implementation(libs.androidx.palette)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
