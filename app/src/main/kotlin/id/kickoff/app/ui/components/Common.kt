@@ -1,6 +1,11 @@
 package id.kickoff.app.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,12 +38,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +53,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import coil.request.ImageRequest
+import androidx.core.graphics.drawable.toBitmap
+import androidx.palette.graphics.Palette
 import id.kickoff.app.domain.Match
 import id.kickoff.app.domain.MatchStatus
 import id.kickoff.app.util.formatTime
@@ -157,35 +168,51 @@ private fun DrawScope.drawPlayer(cx: Float, bottom: Float, height: Float, shirt:
 }
 
 @Composable
-private fun Stage(match: Match, modifier: Modifier) {
-    val sky = when (match.status) {
-        MatchStatus.LIVE -> listOf(Color(0xFF17123A), Color(0xFF3B2A8F), Color(0xFFFFF3B0), Color(0xFF2A2070))
-        MatchStatus.FINISHED -> listOf(Color(0xFF1D2330), Color(0xFF3A4560), Color(0xFFDDE6FF), Color(0xFF2A3248))
-        else -> listOf(Color(0xFF14263A), Color(0xFF1F5C7A), Color(0xFFD8F6FF), Color(0xFF1A4560))
+private fun rememberLogoColor(url: String?, fallback: Color): Color {
+    val context = LocalContext.current
+    var color by remember(url, fallback) { mutableStateOf(fallback) }
+    LaunchedEffect(url) {
+        val fullUrl = logoUrl(url) ?: return@LaunchedEffect
+        runCatching {
+            val request = ImageRequest.Builder(context)
+                .data(fullUrl)
+                .allowHardware(false)
+                .build()
+            val drawable = context.imageLoader.execute(request).drawable ?: return@runCatching
+            val bitmap = drawable.toBitmap()
+            Color(Palette.from(bitmap).generate().getDominantColor(fallback.toArgb()))
+        }.onSuccess { extracted -> color = extracted }
     }
-    val homeShirt = ShirtColors[abs(match.homeTeam.hashCode()) % ShirtColors.size]
-    val awayShirt = ShirtColors[abs(match.awayTeam.hashCode()) % ShirtColors.size]
+    return color
+}
+
+@Composable
+private fun Stage(match: Match, modifier: Modifier) {
+    val homeAccent = rememberLogoColor(match.homeLogo, ShirtColors[abs(match.homeTeam.hashCode()) % ShirtColors.size])
+    val awayAccent = rememberLogoColor(match.awayLogo, ShirtColors[abs(match.awayTeam.hashCode()) % ShirtColors.size])
+    val sky = when (match.status) {
+        MatchStatus.LIVE -> listOf(homeAccent, awayAccent, Color(0xFFFFF3B0), Color(0xFF171923))
+        MatchStatus.FINISHED -> listOf(homeAccent.copy(alpha = 0.82f), awayAccent.copy(alpha = 0.82f), Color(0xFFDDE6FF), Color(0xFF171923))
+        else -> listOf(homeAccent.copy(alpha = 0.88f), awayAccent.copy(alpha = 0.88f), Color(0xFFE8F1FF), Color(0xFF111827))
+    }
     val homeSkin = SkinColors[abs(match.homeTeam.hashCode() / 7) % SkinColors.size]
     val awaySkin = SkinColors[abs(match.awayTeam.hashCode() / 7) % SkinColors.size]
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.verticalGradient(listOf(sky[0], sky[1])))
+        drawRect(Brush.horizontalGradient(listOf(sky[0], sky[1])))
+        drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.34f))))
         for (gx in listOf(w * 0.09f, w * 0.91f)) {
-            val c = Offset(gx, h * 0.08f)
+            val center = Offset(gx, h * 0.08f)
             drawCircle(
-                Brush.radialGradient(listOf(sky[2].copy(alpha = 0.85f), Color.Transparent), center = c, radius = h * 0.34f),
+                Brush.radialGradient(listOf(sky[2].copy(alpha = 0.72f), Color.Transparent), center = center, radius = h * 0.34f),
                 radius = h * 0.34f,
-                center = c,
+                center = center,
             )
         }
         drawRect(sky[3], Offset(0f, h * 0.48f), Size(w, h * 0.18f))
         for (i in 0..14) {
-            drawCircle(
-                sky[2].copy(alpha = 0.35f),
-                h * 0.017f,
-                Offset(w * (i + 0.5f) / 15f, h * 0.53f + (i % 2) * h * 0.05f),
-            )
+            drawCircle(sky[2].copy(alpha = 0.28f), h * 0.017f, Offset(w * (i + 0.5f) / 15f, h * 0.53f + (i % 2) * h * 0.05f))
         }
         val pitchTop = h * 0.66f
         drawRect(Color(0xFF1F7A4F), Offset(0f, pitchTop), Size(w, h - pitchTop))
@@ -193,12 +220,11 @@ private fun Stage(match: Match, modifier: Modifier) {
             drawRect(Color(0xFF27895A), Offset(w * i / 6f, pitchTop), Size(w / 6f, h - pitchTop))
         }
         drawLine(Color.White.copy(alpha = 0.35f), Offset(0f, h * 0.79f), Offset(w, h * 0.79f), strokeWidth = 2f)
-        val ph = h * 0.86f
-        drawPlayer(w * 0.2f, h, ph, homeShirt, homeSkin, flip = false)
-        drawPlayer(w * 0.8f, h, ph, awayShirt, awaySkin, flip = true)
+        val playerHeight = h * 0.86f
+        drawPlayer(w * 0.2f, h, playerHeight, homeAccent, homeSkin, flip = false)
+        drawPlayer(w * 0.8f, h, playerHeight, awayAccent, awaySkin, flip = true)
     }
 }
-
 @Composable
 fun MatchCard(
     match: Match,
@@ -220,50 +246,30 @@ fun MatchCard(
         color = container,
     ) {
         Column(Modifier.padding(bottom = 8.dp)) {
-            Row(
-                Modifier.fillMaxWidth().height(48.dp).padding(start = 12.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TeamLogo(leagueLogo(match.league, match.leagueLogo), match.leagueName, 28.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    match.leagueName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = content,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val chip: String? = when (match.status) {
-                    MatchStatus.LIVE -> "● " + (match.minute ?: "LIVE")
-                    MatchStatus.FINISHED -> "Selesai"
-                    else -> match.channels.firstOrNull()?.name
-                }
-                if (chip != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (live) colors.tertiaryContainer else colors.secondaryContainer,
-                    ) {
-                        Text(
-                            chip,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (live) colors.onTertiaryContainer else colors.onSecondaryContainer,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
             Box(
                 Modifier
                     .padding(horizontal = 8.dp)
                     .fillMaxWidth()
-                    .height(170.dp)
+                    .height(188.dp)
                     .clip(RoundedCornerShape(20.dp)),
             ) {
                 Stage(match, Modifier.fillMaxSize())
+                Row(
+                    Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
+                        TeamLogo(match.homeLogo, match.homeTeam, 48.dp)
+                        Text(match.homeTeam, color = Color.White, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(76.dp)) {
+                        TeamLogo(match.awayLogo, match.awayTeam, 48.dp)
+                        Text(match.awayTeam, color = Color.White, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 Column(
-                    Modifier.align(Alignment.TopCenter).padding(top = 26.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val big = if (match.status == MatchStatus.SCHEDULED) {
@@ -288,33 +294,19 @@ fun MatchCard(
                         style = MaterialTheme.typography.labelMedium,
                     )
                 }
-                Row(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD90D0A1E))))
-                        .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        match.homeTeam,
-                        modifier = Modifier.weight(1f),
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        match.awayTeam,
-                        modifier = Modifier.weight(1f),
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.End,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                val statusLabel = when (match.status) {
+                    MatchStatus.LIVE -> "● " + (match.minute ?: "LIVE")
+                    MatchStatus.FINISHED -> "FT"
+                    else -> match.channels.firstOrNull()?.name
+                }
+                if (statusLabel != null) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.48f),
+                    ) {
+                        Text(statusLabel, Modifier.padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
@@ -327,13 +319,24 @@ fun LazyListScope.matchGroups(
     use24h: Boolean,
 ) {
     groups.forEach { group ->
-        items(group.matches, key = { match -> "m-${match.id}" }) { match ->
-            MatchCard(
-                match = match,
-                zone = zone,
-                use24h = use24h,
-                modifier = Modifier.animateItem(),
-            )
+        item(key = "league-${group.code}") {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Column(Modifier.padding(bottom = 6.dp)) {
+                    LeagueHeader(group.code, group.name, group.logo, group.matches.size)
+                    group.matches.forEach { match ->
+                        MatchCard(
+                            match = match,
+                            zone = zone,
+                            use24h = use24h,
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
+                }
+            }
         }
     }
 }

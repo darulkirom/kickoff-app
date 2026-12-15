@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+
 android {
     namespace = "id.kickoff.app"
     compileSdk = 36
@@ -15,8 +16,11 @@ android {
         applicationId = "id.kickoff.app"
         minSdk = 31
         targetSdk = 35
-        versionCode = providers.gradleProperty("appVersionCode").map { it.toInt() }.getOrElse(1)
-        versionName = providers.gradleProperty("appVersion").getOrElse("0.1.0")
+        versionCode = providers.gradleProperty("appVersionCode")
+            .map { it.toInt() }
+            .getOrElse(1)
+        versionName = providers.gradleProperty("appVersion")
+            .getOrElse("0.1.0")
     }
 
     buildTypes {
@@ -29,21 +33,29 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+
     buildFeatures {
         compose = true
         buildConfig = true
     }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(
+            org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        )
     }
 }
 
@@ -61,6 +73,7 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
     implementation(libs.compose.icons.core)
+    implementation(libs.androidx.palette)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
