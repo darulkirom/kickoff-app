@@ -27,6 +27,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,9 @@ import id.kickoff.app.domain.League
 import id.kickoff.app.ui.components.TeamLogo
 import id.kickoff.app.ui.theme.resolveDark
 import id.kickoff.app.ui.theme.schemeFor
+import id.kickoff.app.update.UpdateCard
+import id.kickoff.app.update.UpdateManager
+import id.kickoff.app.update.UpdateState
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -65,6 +69,7 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     private val settingsRepo: SettingsRepository,
     private val repo: KickoffRepository,
+    private val updateManager: UpdateManager,
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> =
@@ -72,6 +77,11 @@ class SettingsViewModel @Inject constructor(
 
     val leagues: StateFlow<List<League>> =
         repo.observeLeagues().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val updateState: StateFlow<UpdateState> = updateManager.state
+
+    fun checkForUpdates(manual: Boolean = true) = updateManager.check(manual)
+    fun installUpdate() = updateManager.startUpdate()
 
     fun setTheme(v: ThemeStyle) = viewModelScope.launch { settingsRepo.setThemeStyle(v) }
     fun setDark(v: DarkMode) = viewModelScope.launch { settingsRepo.setDarkMode(v) }
@@ -163,6 +173,8 @@ private fun ThemeOption(style: ThemeStyle, scheme: ColorScheme, selected: Boolea
 fun SettingsScreen(padding: PaddingValues, vm: SettingsViewModel = hiltViewModel()) {
     val s by vm.settings.collectAsStateWithLifecycle()
     val leagues by vm.leagues.collectAsStateWithLifecycle()
+    val updateState by vm.updateState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.checkForUpdates(manual = false) }
     var cleared by remember { mutableStateOf(false) }
     val dark = resolveDark(s.darkMode)
     val context = LocalContext.current
@@ -199,8 +211,17 @@ fun SettingsScreen(padding: PaddingValues, vm: SettingsViewModel = hiltViewModel
             }
         }
         item {
-            Group("Pembaruan dan pengingat") {
-                Label("Perbarui otomatis tiap")
+            Group("Pembaruan aplikasi") {
+                UpdateCard(
+                    state = updateState,
+                    onCheck = { vm.checkForUpdates(manual = true) },
+                    onUpdate = vm::installUpdate,
+                )
+            }
+        }
+        item {
+            Group("Pengingat pertandingan") {
+                Label("Perbarui jadwal otomatis tiap")
                 ChoiceRow(RefreshOptions, s.refreshMinutes, { if (it >= 60) "${it / 60} jam" else "$it menit" }, vm::setRefresh)
                 Label("Ingatkan sebelum kickoff")
                 ChoiceRow(ReminderLeadOptions, s.reminderLeadMinutes, { "$it menit" }, vm::setLead)
