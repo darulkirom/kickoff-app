@@ -125,7 +125,13 @@ class UpdateManager @Inject constructor(
     }
 
     fun dismiss() {
-        if (_state.value is UpdateState.Error || _state.value is UpdateState.UpToDate) _state.value = UpdateState.Idle
+        if (_state.value !is UpdateState.Checking &&
+            _state.value !is UpdateState.Downloading &&
+            _state.value !is UpdateState.Installing
+        ) {
+            pending = null
+            _state.value = UpdateState.Idle
+        }
     }
 
     fun onInstallFailed(message: String?) {
