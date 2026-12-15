@@ -75,6 +75,8 @@ import id.kickoff.app.ui.search.SearchScreen
 import id.kickoff.app.ui.settings.SettingsScreen
 import id.kickoff.app.ui.standings.StandingsScreen
 import id.kickoff.app.ui.team.TeamScreen
+import id.kickoff.app.update.UpdateDialog
+import id.kickoff.app.update.UpdateViewModel
 
 const val ROUTE_SETTINGS = "settings"
 const val ROUTE_SEARCH = "search"
@@ -95,6 +97,8 @@ fun KickoffRoot() {
     val route = backStack?.destination?.route
     val isTab = Tab.entries.any { it.route == route }
     val main: MainViewModel = hiltViewModel()
+    val updater: UpdateViewModel = hiltViewModel()
+    val updateState by updater.state.collectAsStateWithLifecycle()
     val settings by main.settings.collectAsStateWithLifecycle()
     val leagues by main.leagues.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf<Match?>(null) }
@@ -238,6 +242,12 @@ fun KickoffRoot() {
                 ) { TeamScreen(padding) }
             }
         }
+
+        UpdateDialog(
+            state = updateState,
+            onUpdate = updater::install,
+            onDismiss = updater::dismiss,
+        )
 
         selected?.let { match ->
             MatchActionsDialog(
