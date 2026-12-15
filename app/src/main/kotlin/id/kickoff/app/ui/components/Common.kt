@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +56,6 @@ import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.request.ImageRequest
 import androidx.core.graphics.drawable.toBitmap
-import androidx.core.graphics.toColor
 import androidx.palette.graphics.Palette
 import id.kickoff.app.domain.Match
 import id.kickoff.app.domain.MatchStatus
@@ -180,7 +180,7 @@ private fun rememberLogoColor(url: String?, fallback: Color): Color {
                 .build()
             val drawable = context.imageLoader.execute(request).drawable ?: return@runCatching
             val bitmap = drawable.toBitmap()
-            Palette.from(bitmap).generate().getDominantColor(fallback.toArgb()).toColor()
+            Color(Palette.from(bitmap).generate().getDominantColor(fallback.toArgb()))
         }.onSuccess { extracted -> color = extracted }
     }
     return color
